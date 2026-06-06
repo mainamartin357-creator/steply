@@ -145,6 +145,32 @@
                 <div id="goal-status" class="mt-1.5 text-[10px] text-emerald-400/70 font-medium px-0.5 h-4"></div>
             </div>
 
+            <!-- Distance & Calories -->
+            <div class="mt-5 grid grid-cols-2 gap-3">
+                <div class="bg-zinc-800 rounded-2xl px-4 py-3">
+                    <div class="flex items-center gap-x-2 text-emerald-400">
+                        <i class="fa-solid fa-road text-sm"></i>
+                        <span class="text-xs font-medium tracking-wider">DISTANCE</span>
+                    </div>
+                    <div class="mt-1 flex items-baseline gap-x-1">
+                        <span id="distance-value" class="text-3xl font-display font-semibold tabular-nums">0.0</span>
+                        <span class="text-sm text-zinc-400">km</span>
+                    </div>
+                </div>
+                
+                <div class="bg-zinc-800 rounded-2xl px-4 py-3">
+                    <div class="flex items-center gap-x-2 text-emerald-400">
+                        <i class="fa-solid fa-fire text-sm"></i>
+                        <span class="text-xs font-medium tracking-wider">CALORIES</span>
+                    </div>
+                    <div class="mt-1 flex items-baseline gap-x-1">
+                        <span id="calories-value" class="text-3xl font-display font-semibold tabular-nums">0</span>
+                        <span class="text-sm text-zinc-400">kcal</span>
+                    </div>
+                    <div class="text-[10px] text-zinc-500 mt-0.5">~<span id="calories-per-km">85</span> kcal per km</div>
+                </div>
+            </div>
+
             <!-- Quick Add Buttons -->
             <div class="mt-6 grid grid-cols-3 gap-2">
                 <button onclick="quickAdd(100)"
@@ -346,10 +372,21 @@
                     <div class="flex gap-3">
                         <input id="goal-input" type="number" value="10000" 
                                class="flex-1 bg-zinc-800 border border-zinc-700 rounded-2xl py-3 px-4 text-xl font-mono outline-none focus:border-emerald-500">
-                        <button onclick="saveNewGoal()" 
+                        <button onclick="saveSettings()" 
                                 class="px-6 bg-emerald-600 hover:bg-emerald-500 rounded-2xl text-sm font-semibold">Save</button>
                     </div>
                     <p class="text-[10px] text-zinc-500 mt-1.5 px-1">Recommended: 8,000 – 12,000 steps</p>
+                </div>
+
+                <!-- Weight -->
+                <div>
+                    <label class="text-xs text-zinc-400 block mb-1.5">YOUR WEIGHT (for calorie calculation)</label>
+                    <div class="flex gap-3">
+                        <input id="weight-input" type="number" value="70" 
+                               class="flex-1 bg-zinc-800 border border-zinc-700 rounded-2xl py-3 px-4 text-xl font-mono outline-none focus:border-emerald-500">
+                        <span class="flex items-center px-4 text-sm text-zinc-400">kg</span>
+                    </div>
+                    <p class="text-[10px] text-zinc-500 mt-1.5 px-1">Used to estimate calories burned while walking</p>
                 </div>
                 
                 <div class="pt-2 border-t border-zinc-800">
@@ -362,7 +399,7 @@
             </div>
             
             <div class="mt-8 text-center">
-                <div class="text-[10px] text-zinc-500">Steply v1.0 • Data is stored only on this device</div>
+                <div class="text-[10px] text-zinc-500">Steply v1.1 • Distance &amp; Calories added</div>
             </div>
         </div>
     </div>
@@ -375,6 +412,7 @@
         
         let stepsData = {};
         let dailyGoal = 10000;
+        let userWeight = 70;           // Default weight in kg (used for calorie calculation)
         let motionActive = false;
         let motionListener = null;
         let lastMagnitude = 0;
@@ -398,6 +436,11 @@
                 if (savedGoal) {
                     dailyGoal = parseInt(savedGoal);
                 }
+
+                const savedWeight = localStorage.getItem('steplyWeight');
+                if (savedWeight) {
+                    userWeight = parseInt(savedWeight);
+                }
             } catch (e) {
                 console.error('Failed to load data:', e);
                 stepsData = {};
@@ -410,6 +453,10 @@
 
         function saveGoalToStorage() {
             localStorage.setItem('steplyGoal', dailyGoal.toString());
+        }
+
+        function saveWeightToStorage() {
+            localStorage.setItem('steplyWeight', userWeight.toString());
         }
 
         // Get today's date key in YYYY-MM-DD format
@@ -509,6 +556,9 @@
             
             // Update stats
             updateStatsUI();
+
+            // Update Distance & Calories
+            updateDistanceAndCaloriesUI();
         }
 
         // Update streak + weekly metrics
@@ -521,6 +571,26 @@
             const weekly = getWeeklyStats();
             document.getElementById('weekly-avg').textContent = weekly.avg.toLocaleString();
             document.getElementById('weekly-total').textContent = weekly.total.toLocaleString();
+        }
+
+        function updateDistanceAndCaloriesUI() {
+            const distanceKm = getTodayDistanceKm();
+            const calories = getTodayCalories();
+
+            // Distance
+            const distanceEl = document.getElementById('distance-value');
+            if (distanceEl) distanceEl.textContent = distanceKm.toFixed(1);
+
+            // Calories
+            const caloriesEl = document.getElementById('calories-value');
+            if (caloriesEl) caloriesEl.textContent = calories.toLocaleString();
+
+            // Calories per km (based on current weight)
+            const perKmEl = document.getElementById('calories-per-km');
+            if (perKmEl) {
+                const perKm = Math.round(userWeight * 0.9);
+                perKmEl.textContent = perKm;
+            }
         }
 
         // Calculate current streak (consecutive days goal met, ending today)
@@ -567,6 +637,29 @@
                 avg: Math.round(total / 7),
                 daysMet: metGoal
             };
+        }
+
+        // ==================== DISTANCE & CALORIES ====================
+        const STRIDE_LENGTH_METERS = 0.75; // Average stride length
+
+        function calculateDistanceKm(steps) {
+            return (steps * STRIDE_LENGTH_METERS) / 1000;
+        }
+
+        function calculateCaloriesBurned(steps, weightKg) {
+            const distanceKm = calculateDistanceKm(steps);
+            // Rough estimate for walking: ~0.9 kcal per kg per km
+            return Math.round(distanceKm * weightKg * 0.9);
+        }
+
+        function getTodayDistanceKm() {
+            const steps = getTodaySteps();
+            return calculateDistanceKm(steps);
+        }
+
+        function getTodayCalories() {
+            const steps = getTodaySteps();
+            return calculateCaloriesBurned(steps, userWeight);
         }
 
         function checkGoalJustReached(dateKey) {
@@ -810,6 +903,7 @@
         function showSettingsModal() {
             const modal = document.getElementById('settings-modal');
             document.getElementById('goal-input').value = dailyGoal;
+            document.getElementById('weight-input').value = userWeight;
             modal.classList.remove('hidden');
             modal.classList.add('flex');
         }
@@ -820,9 +914,10 @@
             modal.classList.add('hidden');
         }
 
-        function saveNewGoal() {
-            const input = document.getElementById('goal-input');
-            const newGoal = parseInt(input.value);
+        function saveSettings() {
+            // Save Goal
+            const goalInput = document.getElementById('goal-input');
+            const newGoal = parseInt(goalInput.value);
             
             if (!newGoal || newGoal < 1000) {
                 alert('Please enter a reasonable goal (at least 1,000 steps)');
@@ -831,6 +926,16 @@
             
             dailyGoal = newGoal;
             saveGoalToStorage();
+
+            // Save Weight
+            const weightInput = document.getElementById('weight-input');
+            const newWeight = parseInt(weightInput.value);
+            
+            if (newWeight && newWeight > 30 && newWeight < 250) {
+                userWeight = newWeight;
+                saveWeightToStorage();
+            }
+
             hideSettingsModal();
             
             // Refresh everything
