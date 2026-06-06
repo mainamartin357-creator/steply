@@ -1,0 +1,1100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Steply • Daily Step Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;display=swap');
+        
+        :root {
+            --primary: #10b981;
+        }
+        
+        body {
+            font-family: 'Inter', system_ui, sans-serif;
+        }
+        
+        .font-display {
+            font-family: 'Space Grotesk', 'Inter', system_ui, sans-serif;
+            font-weight: 600;
+        }
+
+        .step-number {
+            font-variant-numeric: tabular-nums;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .metric-card {
+            transition: transform 0.2s cubic-bezier(0.4, 0.0, 0.2, 1);
+        }
+
+        .history-row {
+            transition: background-color 0.1s ease;
+        }
+        
+        .history-row:hover {
+            background-color: #27251f;
+        }
+
+        .progress-ring {
+            transition: stroke-dashoffset 0.4s ease;
+        }
+
+        .modal {
+            animation: modalPopIn 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        @keyframes modalPopIn {
+            from {
+                opacity: 0;
+                transform: scale(0.95) translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: scale(1) translateY(0);
+            }
+        }
+
+        .steply-gradient {
+            background: linear-gradient(135deg, #10b981, #34d399);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .nav-active {
+            color: #10b981;
+            font-weight: 600;
+        }
+
+        .empty-state {
+            background-image: url('data:image/svg+xml,%3Csvg width=%2260%22 height=%2260%22 viewBox=%220 0 60 60%22 xmlns=%22http://www.w3.org/2000/svg%22%3E%3Cg fill-rule=%22evenodd%22%3E%3Cpath fill=%22%233f3a33%22 fill-opacity=%22008%22 d=%22M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-10V8h-2v16h-4v2h4v4h2v-4h4v-2h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 6v-4H4v4H0v2h4v4h2V8h4V6H6z%22/%3E%3C/g%3E%3C/svg%27');
+            background-position: center;
+            background-repeat: no-repeat;
+            background-size: 120px;
+        }
+    </style>
+</head>
+<body class="bg-zinc-950 text-zinc-200">
+    <!-- Header / Navbar -->
+    <header class="border-b border-zinc-800 bg-zinc-950/80 backdrop-blur-lg sticky top-0 z-50">
+        <div class="max-w-md mx-auto px-4 py-4 flex items-center justify-between">
+            <div class="flex items-center gap-x-3">
+                <div class="w-9 h-9 bg-emerald-500 rounded-2xl flex items-center justify-center shadow-inner">
+                    <i class="fa-solid fa-shoe-prints text-white text-2xl"></i>
+                </div>
+                <div>
+                    <h1 class="font-display text-2xl tracking-tighter font-semibold">Steply</h1>
+                    <p class="text-[10px] text-zinc-500 -mt-1">Daily steps, built simple</p>
+                </div>
+            </div>
+            
+            <div class="flex items-center gap-x-2">
+                <!-- Today's date -->
+                <div class="text-right hidden sm:block">
+                    <div id="header-date" class="text-xs text-zinc-400 font-medium"></div>
+                </div>
+                
+                <!-- Settings button -->
+                <button onclick="showSettingsModal()" 
+                        class="w-9 h-9 flex items-center justify-center text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900 rounded-2xl transition-colors active:bg-zinc-800">
+                    <i class="fa-solid fa-cog text-lg"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-md mx-auto px-4 pb-12">
+        
+        <!-- TODAY'S STEPS CARD -->
+        <div class="mt-6 bg-zinc-900 border border-zinc-800 rounded-3xl p-6 shadow-xl">
+            <div class="flex items-start justify-between">
+                <div>
+                    <div class="flex items-center gap-x-2">
+                        <span class="px-3 py-1 bg-emerald-500/10 text-emerald-400 text-xs font-semibold tracking-[0.5px] rounded-full">TODAY</span>
+                    </div>
+                    <div id="today-date-display" class="mt-1 text-sm text-zinc-400 font-medium"></div>
+                </div>
+                
+                <div class="text-right">
+                    <div id="steps-display" 
+                         class="step-number text-7xl font-display font-bold tracking-[-3.5px] text-white tabular-nums leading-none">
+                        0
+                    </div>
+                    <div class="text-emerald-400 text-xs font-medium tracking-wider mt-0.5">STEPS</div>
+                </div>
+            </div>
+
+            <!-- Progress -->
+            <div class="mt-7">
+                <div class="flex items-center justify-between text-xs mb-2 px-0.5">
+                    <div class="flex items-center gap-x-1.5">
+                        <span class="font-medium text-zinc-300">Daily Goal</span>
+                    </div>
+                    <div id="progress-text" class="font-mono text-emerald-400 tabular-nums font-medium">0 / 10,000</div>
+                </div>
+                
+                <div class="h-2.5 bg-zinc-800 rounded-full overflow-hidden">
+                    <div id="progress-bar" 
+                         class="h-full bg-gradient-to-r from-emerald-400 to-emerald-500 transition-all duration-500 ease-out rounded-full"
+                         style="width: 0%"></div>
+                </div>
+                
+                <div id="goal-status" class="mt-1.5 text-[10px] text-emerald-400/70 font-medium px-0.5 h-4"></div>
+            </div>
+
+            <!-- Quick Add Buttons -->
+            <div class="mt-6 grid grid-cols-3 gap-2">
+                <button onclick="quickAdd(100)"
+                        class="py-3.5 bg-zinc-800 hover:bg-zinc-700 active:bg-zinc-600 transition-colors rounded-2xl text-sm font-semibold flex flex-col items-center justify-center gap-y-0.5 border border-zinc-700">
+                    <span class="text-emerald-400 text-xs font-mono tracking-widest">+100</span>
+                    <span class="text-[10px] text-zinc-400">steps</span>
+                </button>
+                <button onclick="quickAdd(500)"
+                        class="py-3.5 bg-zinc-800 hover:bg-zinc-700 active:bg-zinc-600 transition-colors rounded-2xl text-sm font-semibold flex flex-col items-center justify-center gap-y-0.5 border border-zinc-700">
+                    <span class="text-emerald-400 text-xs font-mono tracking-widest">+500</span>
+                    <span class="text-[10px] text-zinc-400">steps</span>
+                </button>
+                <button onclick="quickAdd(1000)"
+                        class="py-3.5 bg-zinc-800 hover:bg-zinc-700 active:bg-zinc-600 transition-colors rounded-2xl text-sm font-semibold flex flex-col items-center justify-center gap-y-0.5 border border-zinc-700">
+                    <span class="text-emerald-400 text-xs font-mono tracking-widest">+1,000</span>
+                    <span class="text-[10px] text-zinc-400">steps</span>
+                </button>
+            </div>
+
+            <!-- Custom input -->
+            <div class="mt-3 flex gap-2">
+                <div class="flex-1 relative">
+                    <input id="custom-input" type="number" placeholder="Enter exact steps..." 
+                           class="w-full bg-zinc-800 border border-zinc-700 focus:border-emerald-500/70 transition-colors text-sm placeholder:text-zinc-500 rounded-2xl py-3.5 px-4 outline-none font-mono">
+                </div>
+                <button onclick="addCustomSteps()"
+                        class="px-6 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 transition-all text-white font-semibold text-sm rounded-2xl flex items-center justify-center shadow-inner">
+                    ADD
+                </button>
+            </div>
+        </div>
+
+        <!-- STATS ROW -->
+        <div class="mt-5 grid grid-cols-3 gap-3">
+            <!-- Streak -->
+            <div onclick="showStreakInfo()" class="metric-card bg-zinc-900 border border-zinc-800 rounded-2xl p-4 cursor-pointer active:scale-[0.985] transition-transform">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <div class="text-emerald-400">
+                            <i class="fa-solid fa-fire text-sm"></i>
+                        </div>
+                        <div id="streak-value" class="text-3xl font-display font-semibold tabular-nums mt-1">0</div>
+                        <div class="text-[10px] text-zinc-400 tracking-wider">DAY STREAK</div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Weekly Avg -->
+            <div class="metric-card bg-zinc-900 border border-zinc-800 rounded-2xl p-4">
+                <div>
+                    <div class="text-emerald-400">
+                        <i class="fa-solid fa-chart-line text-sm"></i>
+                    </div>
+                    <div id="weekly-avg" class="text-3xl font-display font-semibold tabular-nums mt-1">0</div>
+                    <div class="text-[10px] text-zinc-400 tracking-wider">WEEKLY AVG</div>
+                </div>
+            </div>
+            
+            <!-- Weekly Total -->
+            <div class="metric-card bg-zinc-900 border border-zinc-800 rounded-2xl p-4">
+                <div>
+                    <div class="text-emerald-400">
+                        <i class="fa-solid fa-calendar-week text-sm"></i>
+                    </div>
+                    <div id="weekly-total" class="text-3xl font-display font-semibold tabular-nums mt-1">0</div>
+                    <div class="text-[10px] text-zinc-400 tracking-wider">THIS WEEK</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- MOTION TRACKING -->
+        <div class="mt-5 bg-zinc-900 border border-zinc-800 rounded-2xl p-4">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-x-3">
+                    <div class="w-8 h-8 bg-zinc-800 rounded-xl flex items-center justify-center">
+                        <i class="fa-solid fa-walking text-emerald-400"></i>
+                    </div>
+                    <div>
+                        <div class="font-semibold text-sm">Motion Tracking</div>
+                        <div class="text-[10px] text-zinc-500">Uses your phone's accelerometer</div>
+                    </div>
+                </div>
+                
+                <button id="motion-btn"
+                        onclick="toggleMotionTracking()"
+                        class="px-4 py-1.5 text-xs font-semibold rounded-xl border border-zinc-700 hover:bg-zinc-800 active:bg-zinc-700 transition-colors flex items-center gap-x-1.5">
+                    <span id="motion-btn-text">Enable</span>
+                </button>
+            </div>
+            
+            <div id="motion-status" class="hidden mt-3 px-1">
+                <div class="flex items-center gap-x-2 text-emerald-400 text-xs">
+                    <div class="w-2 h-2 bg-emerald-400 rounded-full animate-pulse"></div>
+                    <span id="motion-status-text">Listening for movement...</span>
+                </div>
+                <div class="text-[10px] text-zinc-500 mt-1 px-1">Walk naturally with your phone. This is experimental and may not be perfectly accurate.</div>
+            </div>
+        </div>
+
+        <!-- HISTORY SECTION -->
+        <div class="mt-7">
+            <div class="flex items-center justify-between px-1 mb-3">
+                <div class="font-semibold text-sm tracking-wide">Recent History</div>
+                <button onclick="showAllHistoryModal()" 
+                        class="text-emerald-400 hover:text-emerald-300 text-xs font-medium flex items-center gap-x-1 transition-colors">
+                    VIEW ALL <i class="fa-solid fa-arrow-right text-[10px] ml-0.5"></i>
+                </button>
+            </div>
+            
+            <div id="history-list" class="space-y-1.5">
+                <!-- Populated by JS -->
+            </div>
+            
+            <div id="history-empty" class="hidden py-8 text-center">
+                <div class="mx-auto w-12 h-12 bg-zinc-900 rounded-2xl flex items-center justify-center mb-3">
+                    <i class="fa-solid fa-calendar text-xl text-zinc-600"></i>
+                </div>
+                <p class="text-sm text-zinc-400">No entries yet.<br>Start adding steps above!</p>
+            </div>
+        </div>
+    </main>
+
+    <!-- Edit Modal -->
+    <div id="edit-modal" onclick="if (event.target.id === 'edit-modal') hideEditModal()" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm z-[100] flex items-end sm:items-center justify-center">
+        <div onclick="event.stopImmediatePropagation()" 
+             class="modal bg-zinc-900 w-full sm:w-[380px] sm:rounded-3xl sm:m-4 rounded-t-3xl border border-zinc-700 p-6">
+            
+            <div class="flex justify-between items-center mb-5">
+                <div>
+                    <div class="text-xs text-emerald-400 font-medium tracking-widest">EDIT ENTRY</div>
+                    <div id="edit-modal-date" class="font-semibold text-xl"></div>
+                </div>
+                <button onclick="hideEditModal()" class="text-zinc-400 hover:text-white w-9 h-9 flex items-center justify-center">
+                    <i class="fa-solid fa-times text-xl"></i>
+                </button>
+            </div>
+            
+            <div class="mb-5">
+                <label class="text-xs text-zinc-400 block mb-1.5 px-1">STEPS TAKEN</label>
+                <input id="edit-steps-input" type="number" 
+                       class="w-full bg-zinc-800 border border-zinc-700 focus:border-emerald-500 text-3xl font-display tabular-nums py-4 px-5 rounded-2xl outline-none">
+            </div>
+            
+            <div id="edit-goal-info" class="text-xs px-1 mb-6 text-zinc-400"></div>
+            
+            <div class="flex gap-3">
+                <button onclick="deleteDayEntry()" 
+                        class="flex-1 py-3.5 text-sm font-semibold rounded-2xl border border-red-900/60 hover:bg-red-950/40 text-red-400 active:bg-red-950/60 transition-colors">
+                    <i class="fa-solid fa-trash mr-2"></i> DELETE
+                </button>
+                <button onclick="saveEditedDay()" 
+                        class="flex-1 py-3.5 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 transition-colors text-sm font-semibold rounded-2xl">
+                    SAVE CHANGES
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- All History Modal -->
+    <div id="all-history-modal" onclick="if (event.target.id === 'all-history-modal') hideAllHistoryModal()" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm z-[100] flex items-end sm:items-center justify-center">
+        <div onclick="event.stopImmediatePropagation()" 
+             class="modal bg-zinc-900 w-full sm:w-[420px] sm:rounded-3xl sm:m-4 rounded-t-3xl border border-zinc-700 max-h-[85vh] flex flex-col">
+            
+            <div class="p-5 border-b border-zinc-800 flex items-center justify-between flex-shrink-0">
+                <div class="font-semibold">All History</div>
+                <button onclick="hideAllHistoryModal()" class="text-zinc-400 hover:text-white px-3 py-1">
+                    <i class="fa-solid fa-times text-xl"></i>
+                </button>
+            </div>
+            
+            <div class="overflow-auto flex-1 p-2" id="all-history-content">
+                <!-- Populated dynamically -->
+            </div>
+            
+            <div class="p-4 border-t border-zinc-800 flex-shrink-0 text-center">
+                <button onclick="exportData()" 
+                        class="text-xs px-5 py-2 bg-zinc-800 hover:bg-zinc-700 rounded-2xl text-emerald-400 font-medium flex items-center gap-x-2 mx-auto">
+                    <i class="fa-solid fa-download"></i> 
+                    <span>Export as CSV</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="settings-modal" onclick="if (event.target.id === 'settings-modal') hideSettingsModal()" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm z-[100] flex items-end sm:items-center justify-center">
+        <div onclick="event.stopImmediatePropagation()" 
+             class="modal bg-zinc-900 w-full sm:w-[380px] sm:rounded-3xl sm:m-4 rounded-t-3xl border border-zinc-700 p-6">
+            
+            <div class="flex justify-between mb-6">
+                <div class="font-semibold text-lg">Settings</div>
+                <button onclick="hideSettingsModal()" class="text-zinc-400"><i class="fa-solid fa-times text-2xl"></i></button>
+            </div>
+            
+            <div class="space-y-5">
+                <!-- Daily Goal -->
+                <div>
+                    <label class="text-xs text-zinc-400 block mb-1.5">DAILY STEP GOAL</label>
+                    <div class="flex gap-3">
+                        <input id="goal-input" type="number" value="10000" 
+                               class="flex-1 bg-zinc-800 border border-zinc-700 rounded-2xl py-3 px-4 text-xl font-mono outline-none focus:border-emerald-500">
+                        <button onclick="saveNewGoal()" 
+                                class="px-6 bg-emerald-600 hover:bg-emerald-500 rounded-2xl text-sm font-semibold">Save</button>
+                    </div>
+                    <p class="text-[10px] text-zinc-500 mt-1.5 px-1">Recommended: 8,000 – 12,000 steps</p>
+                </div>
+                
+                <div class="pt-2 border-t border-zinc-800">
+                    <button onclick="clearAllData()" 
+                            class="w-full flex items-center justify-center gap-x-2 text-red-400 hover:text-red-300 py-3 text-sm font-medium rounded-2xl hover:bg-red-950/30 transition-colors">
+                        <i class="fa-solid fa-exclamation-triangle"></i>
+                        <span>Clear all data &amp; reset app</span>
+                    </button>
+                </div>
+            </div>
+            
+            <div class="mt-8 text-center">
+                <div class="text-[10px] text-zinc-500">Steply v1.0 • Data is stored only on this device</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // =============================================
+        // STEPLY - Daily Step Tracker (from scratch)
+        // Built with HTML + Tailwind + Vanilla JS
+        // =============================================
+        
+        let stepsData = {};
+        let dailyGoal = 10000;
+        let motionActive = false;
+        let motionListener = null;
+        let lastMagnitude = 0;
+        let lastStepTime = 0;
+        let currentEditingDate = null;
+
+        // Tailwind script run
+        function initTailwind() {
+            document.documentElement.style.setProperty('--accent', '#10b981');
+        }
+
+        // Load everything from localStorage
+        function loadData() {
+            try {
+                const savedData = localStorage.getItem('steplyData');
+                if (savedData) {
+                    stepsData = JSON.parse(savedData);
+                }
+                
+                const savedGoal = localStorage.getItem('steplyGoal');
+                if (savedGoal) {
+                    dailyGoal = parseInt(savedGoal);
+                }
+            } catch (e) {
+                console.error('Failed to load data:', e);
+                stepsData = {};
+            }
+        }
+
+        function saveData() {
+            localStorage.setItem('steplyData', JSON.stringify(stepsData));
+        }
+
+        function saveGoalToStorage() {
+            localStorage.setItem('steplyGoal', dailyGoal.toString());
+        }
+
+        // Get today's date key in YYYY-MM-DD format
+        function getTodayKey() {
+            const today = new Date();
+            return today.toISOString().split('T')[0];
+        }
+
+        // Format date for display (e.g. "June 6" or "Today")
+        function formatDisplayDate(dateKey) {
+            const date = new Date(dateKey);
+            const todayKey = getTodayKey();
+            const yesterday = new Date();
+            yesterday.setDate(yesterday.getDate() - 1);
+            const yesterdayKey = yesterday.toISOString().split('T')[0];
+            
+            if (dateKey === todayKey) return "Today";
+            if (dateKey === yesterdayKey) return "Yesterday";
+            
+            return date.toLocaleDateString('en-US', { 
+                month: 'short', 
+                day: 'numeric' 
+            });
+        }
+
+        function formatFullDate(dateKey) {
+            const date = new Date(dateKey);
+            return date.toLocaleDateString('en-US', { 
+                weekday: 'long', 
+                month: 'long', 
+                day: 'numeric',
+                year: 'numeric'
+            });
+        }
+
+        // Get steps for a specific day (0 if none)
+        function getStepsForDay(dateKey) {
+            return stepsData[dateKey] || 0;
+        }
+
+        // Add steps to a specific day
+        function addToDay(dateKey, amount) {
+            if (!dateKey || amount <= 0) return;
+            
+            stepsData[dateKey] = (stepsData[dateKey] || 0) + amount;
+            saveData();
+            
+            // Refresh UI
+            updateTodayUI();
+            renderHistory();
+            
+            // Celebrate if goal just reached
+            checkGoalJustReached(dateKey);
+        }
+
+        function setStepsForDay(dateKey, newAmount) {
+            if (!dateKey) return;
+            
+            if (newAmount <= 0) {
+                delete stepsData[dateKey];
+            } else {
+                stepsData[dateKey] = newAmount;
+            }
+            saveData();
+            updateTodayUI();
+            renderHistory();
+        }
+
+        // Update the main today card
+        function updateTodayUI() {
+            const todayKey = getTodayKey();
+            const steps = getStepsForDay(todayKey);
+            
+            // Big number
+            const display = document.getElementById('steps-display');
+            display.textContent = steps.toLocaleString();
+            
+            // Progress
+            const progressPercent = Math.min(Math.round((steps / dailyGoal) * 100), 100);
+            const progressBar = document.getElementById('progress-bar');
+            progressBar.style.width = `${progressPercent}%`;
+            
+            // Progress text
+            document.getElementById('progress-text').innerHTML = 
+                `${steps.toLocaleString()} <span class="text-zinc-400">/ ${dailyGoal.toLocaleString()}</span>`;
+            
+            // Status text
+            const statusEl = document.getElementById('goal-status');
+            if (steps >= dailyGoal) {
+                statusEl.innerHTML = `<span class="text-emerald-400 font-medium">🎉 Goal reached! Great work.</span>`;
+                progressBar.style.background = 'linear-gradient(to right, #10b981, #34d399)';
+            } else {
+                const remaining = dailyGoal - steps;
+                statusEl.innerHTML = `<span class="text-zinc-400">${remaining.toLocaleString()} steps to go</span>`;
+                progressBar.style.background = 'linear-gradient(to right, #10b981, #34d399)';
+            }
+            
+            // Update stats
+            updateStatsUI();
+        }
+
+        // Update streak + weekly metrics
+        function updateStatsUI() {
+            // Current streak
+            const streak = calculateCurrentStreak();
+            document.getElementById('streak-value').textContent = streak;
+            
+            // Weekly stats
+            const weekly = getWeeklyStats();
+            document.getElementById('weekly-avg').textContent = weekly.avg.toLocaleString();
+            document.getElementById('weekly-total').textContent = weekly.total.toLocaleString();
+        }
+
+        // Calculate current streak (consecutive days goal met, ending today)
+        function calculateCurrentStreak() {
+            let streak = 0;
+            let currentDate = new Date();
+            
+            for (let i = 0; i < 365; i++) {
+                const key = currentDate.toISOString().split('T')[0];
+                const steps = getStepsForDay(key);
+                
+                if (steps >= dailyGoal) {
+                    streak++;
+                } else {
+                    // If today hasn't met goal yet, don't count it but continue checking previous days? 
+                    // For "current streak" we usually stop at first failure
+                    if (i === 0) {
+                        // Today missed → streak starts from yesterday's chain
+                        // But to keep simple and common behavior, we break here
+                    }
+                    break;
+                }
+                currentDate.setDate(currentDate.getDate() - 1);
+            }
+            return streak;
+        }
+
+        function getWeeklyStats() {
+            let total = 0;
+            let metGoal = 0;
+            const today = new Date();
+            
+            for (let i = 0; i < 7; i++) {
+                const d = new Date(today);
+                d.setDate(today.getDate() - i);
+                const key = d.toISOString().split('T')[0];
+                const s = getStepsForDay(key);
+                total += s;
+                if (s >= dailyGoal) metGoal++;
+            }
+            
+            return {
+                total: total,
+                avg: Math.round(total / 7),
+                daysMet: metGoal
+            };
+        }
+
+        function checkGoalJustReached(dateKey) {
+            const steps = getStepsForDay(dateKey);
+            if (steps >= dailyGoal && (steps - 1) < dailyGoal) {
+                // Just crossed the threshold
+                const statusEl = document.getElementById('goal-status');
+                if (statusEl) {
+                    statusEl.innerHTML = `<span class="text-emerald-400 font-medium">🎉 Goal reached! Amazing!</span>`;
+                    
+                    // Optional: simple visual pop
+                    const display = document.getElementById('steps-display');
+                    if (display) {
+                        display.style.transform = 'scale(1.05)';
+                        setTimeout(() => {
+                            display.style.transform = 'scale(1)';
+                        }, 180);
+                    }
+                }
+            }
+        }
+
+        // Quick add buttons
+        function quickAdd(amount) {
+            const todayKey = getTodayKey();
+            addToDay(todayKey, amount);
+            
+            // Nice feedback
+            const btns = document.querySelectorAll('.grid-cols-3 button');
+            btns.forEach(b => b.style.transform = 'scale(0.95)');
+            setTimeout(() => {
+                btns.forEach(b => b.style.transform = '');
+            }, 120);
+        }
+
+        function addCustomSteps() {
+            const input = document.getElementById('custom-input');
+            const amount = parseInt(input.value);
+            
+            if (!amount || amount <= 0) {
+                input.classList.add('!border-red-500');
+                setTimeout(() => input.classList.remove('!border-red-500'), 800);
+                return;
+            }
+            
+            const todayKey = getTodayKey();
+            addToDay(todayKey, amount);
+            input.value = '';
+        }
+
+        // Render recent history (last 5 days)
+        function renderHistory() {
+            const container = document.getElementById('history-list');
+            const emptyState = document.getElementById('history-empty');
+            container.innerHTML = '';
+            
+            const todayKey = getTodayKey();
+            let dates = Object.keys(stepsData).sort().reverse(); // newest first
+            
+            // Filter to show only last ~10 entries or so for "recent"
+            dates = dates.slice(0, 6);
+            
+            if (dates.length === 0) {
+                emptyState.classList.remove('hidden');
+                return;
+            } else {
+                emptyState.classList.add('hidden');
+            }
+            
+            dates.forEach(dateKey => {
+                const steps = getStepsForDay(dateKey);
+                const percent = Math.min(Math.round((steps / dailyGoal) * 100), 100);
+                const isToday = dateKey === todayKey;
+                
+                const row = document.createElement('div');
+                row.className = `history-row flex items-center justify-between bg-zinc-900 border border-zinc-800 px-4 py-3.5 rounded-2xl cursor-pointer active:bg-zinc-800`;
+                
+                row.innerHTML = `
+                    <div class="flex items-center gap-x-3">
+                        <div>
+                            <div class="font-medium text-sm flex items-center gap-x-2">
+                                ${formatDisplayDate(dateKey)}
+                                ${isToday ? `<span class="text-[9px] px-1.5 py-px bg-emerald-500/10 text-emerald-400 rounded">TODAY</span>` : ''}
+                            </div>
+                            <div class="text-xs text-zinc-500">${formatFullDate(dateKey).split(',')[0]}</div>
+                        </div>
+                    </div>
+                    
+                    <div class="flex items-center gap-x-4">
+                        <div class="text-right">
+                            <div class="font-mono font-semibold tabular-nums">${steps.toLocaleString()}</div>
+                            <div class="text-[10px] text-emerald-400/70">${percent}%</div>
+                        </div>
+                        
+                        <div class="w-8 h-8 flex items-center justify-center text-emerald-400 hover:text-emerald-300" onclick="event.stopImmediatePropagation(); editDay('${dateKey}')">
+                            <i class="fa-solid fa-edit text-sm"></i>
+                        </div>
+                    </div>
+                `;
+                
+                row.onclick = () => editDay(dateKey);
+                container.appendChild(row);
+            });
+        }
+
+        // Open edit modal for a specific day
+        function editDay(dateKey) {
+            currentEditingDate = dateKey;
+            const steps = getStepsForDay(dateKey);
+            
+            document.getElementById('edit-modal-date').textContent = formatFullDate(dateKey);
+            const input = document.getElementById('edit-steps-input');
+            input.value = steps;
+            
+            // Goal info
+            const percent = Math.round((steps / dailyGoal) * 100);
+            document.getElementById('edit-goal-info').innerHTML = 
+                `${steps.toLocaleString()} steps • ${percent}% of daily goal (${dailyGoal.toLocaleString()})`;
+            
+            document.getElementById('edit-modal').classList.remove('hidden');
+            document.getElementById('edit-modal').classList.add('flex');
+            
+            // Focus input after animation
+            setTimeout(() => {
+                input.focus();
+                input.select();
+            }, 250);
+        }
+
+        function hideEditModal() {
+            const modal = document.getElementById('edit-modal');
+            modal.classList.remove('flex');
+            modal.classList.add('hidden');
+            currentEditingDate = null;
+        }
+
+        function saveEditedDay() {
+            if (!currentEditingDate) return;
+            
+            const input = document.getElementById('edit-steps-input');
+            const newValue = parseInt(input.value);
+            
+            if (isNaN(newValue) || newValue < 0) {
+                input.classList.add('!border-red-500');
+                setTimeout(() => input.classList.remove('!border-red-500'), 600);
+                return;
+            }
+            
+            setStepsForDay(currentEditingDate, newValue);
+            hideEditModal();
+        }
+
+        function deleteDayEntry() {
+            if (!currentEditingDate) return;
+            
+            if (confirm('Delete this day\'s entry?')) {
+                delete stepsData[currentEditingDate];
+                saveData();
+                updateTodayUI();
+                renderHistory();
+                hideEditModal();
+            }
+        }
+
+        // Show full history modal
+        function showAllHistoryModal() {
+            const modal = document.getElementById('all-history-modal');
+            const content = document.getElementById('all-history-content');
+            content.innerHTML = '';
+            
+            let dates = Object.keys(stepsData).sort().reverse();
+            
+            if (dates.length === 0) {
+                content.innerHTML = `
+                    <div class="py-12 text-center text-zinc-400">
+                        <i class="fa-solid fa-inbox text-3xl mb-3 opacity-40"></i>
+                        <p>No history yet</p>
+                    </div>
+                `;
+            } else {
+                const list = document.createElement('div');
+                list.className = 'divide-y divide-zinc-800';
+                
+                dates.forEach(dateKey => {
+                    const steps = getStepsForDay(dateKey);
+                    const percent = Math.min(Math.round((steps / dailyGoal) * 100), 100);
+                    const isToday = dateKey === getTodayKey();
+                    
+                    const item = document.createElement('div');
+                    item.className = `flex items-center justify-between px-4 py-[17px] hover:bg-zinc-800/60 cursor-pointer`;
+                    item.innerHTML = `
+                        <div>
+                            <div class="font-medium flex items-center gap-x-2 text-sm">
+                                ${formatDisplayDate(dateKey)}
+                                ${isToday ? `<span class="px-2 py-px text-[9px] bg-emerald-500/10 text-emerald-400 rounded-full">TODAY</span>` : ''}
+                            </div>
+                            <div class="text-xs text-zinc-500">${new Date(dateKey).toLocaleDateString('en-US', {weekday: 'short'})}</div>
+                        </div>
+                        
+                        <div class="flex items-center gap-x-4">
+                            <div class="text-right">
+                                <div class="font-mono font-semibold">${steps.toLocaleString()}</div>
+                                <div class="text-emerald-400/70 text-xs">${percent}% goal</div>
+                            </div>
+                            
+                            <div class="text-emerald-400 pr-1" onclick="event.stopImmediatePropagation(); editFromAllHistory('${dateKey}')">
+                                <i class="fa-solid fa-edit"></i>
+                            </div>
+                        </div>
+                    `;
+                    
+                    item.onclick = () => {
+                        hideAllHistoryModal();
+                        setTimeout(() => editDay(dateKey), 180);
+                    };
+                    
+                    list.appendChild(item);
+                });
+                
+                content.appendChild(list);
+            }
+            
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function editFromAllHistory(dateKey) {
+            hideAllHistoryModal();
+            setTimeout(() => {
+                editDay(dateKey);
+            }, 200);
+        }
+
+        function hideAllHistoryModal() {
+            const modal = document.getElementById('all-history-modal');
+            modal.classList.remove('flex');
+            modal.classList.add('hidden');
+        }
+
+        // Settings
+        function showSettingsModal() {
+            const modal = document.getElementById('settings-modal');
+            document.getElementById('goal-input').value = dailyGoal;
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function hideSettingsModal() {
+            const modal = document.getElementById('settings-modal');
+            modal.classList.remove('flex');
+            modal.classList.add('hidden');
+        }
+
+        function saveNewGoal() {
+            const input = document.getElementById('goal-input');
+            const newGoal = parseInt(input.value);
+            
+            if (!newGoal || newGoal < 1000) {
+                alert('Please enter a reasonable goal (at least 1,000 steps)');
+                return;
+            }
+            
+            dailyGoal = newGoal;
+            saveGoalToStorage();
+            hideSettingsModal();
+            
+            // Refresh everything
+            updateTodayUI();
+            renderHistory();
+        }
+
+        function clearAllData() {
+            if (confirm('This will permanently delete ALL your step data. Are you sure?')) {
+                localStorage.removeItem('steplyData');
+                localStorage.removeItem('steplyGoal');
+                stepsData = {};
+                dailyGoal = 10000;
+                
+                hideSettingsModal();
+                updateTodayUI();
+                renderHistory();
+                
+                // Show nice reset message
+                setTimeout(() => {
+                    const status = document.getElementById('goal-status');
+                    if (status) status.innerHTML = `<span class="text-zinc-400">App has been reset. Start fresh!</span>`;
+                }, 400);
+            }
+        }
+
+        // ==================== MOTION TRACKING ====================
+        function toggleMotionTracking() {
+            if (motionActive) {
+                stopMotionTracking();
+            } else {
+                startMotionTracking();
+            }
+        }
+
+        function startMotionTracking() {
+            const btn = document.getElementById('motion-btn');
+            const statusDiv = document.getElementById('motion-status');
+            const statusText = document.getElementById('motion-status-text');
+            
+            const handleMotion = (event) => {
+                if (!event.accelerationIncludingGravity) return;
+                
+                const accel = event.accelerationIncludingGravity;
+                const magnitude = Math.sqrt(
+                    (accel.x || 0) ** 2 + 
+                    (accel.y || 0) ** 2 + 
+                    (accel.z || 0) ** 2
+                );
+                
+                const delta = Math.abs(magnitude - lastMagnitude);
+                const now = Date.now();
+                
+                // Basic step detection parameters (tune these if needed)
+                const STEP_THRESHOLD = 0.85;     // Lower = more sensitive
+                const COOLDOWN_MS = 280;         // Prevent double counting
+                
+                if (delta > STEP_THRESHOLD && (now - lastStepTime) > COOLDOWN_MS) {
+                    const todayKey = getTodayKey();
+                    addToDay(todayKey, 1);
+                    
+                    lastStepTime = now;
+                    
+                    // Optional live feedback in status
+                    statusText.innerHTML = `Step detected! <span class="font-mono text-emerald-300">+1</span>`;
+                    setTimeout(() => {
+                        if (motionActive) statusText.innerHTML = 'Listening for movement...';
+                    }, 900);
+                }
+                
+                lastMagnitude = magnitude;
+            };
+            
+            // Permission handling (especially important for iOS 13+)
+            if (typeof DeviceMotionEvent !== 'undefined' && 
+                typeof DeviceMotionEvent.requestPermission === 'function') {
+                
+                DeviceMotionEvent.requestPermission()
+                    .then(permissionState => {
+                        if (permissionState === 'granted') {
+                            window.addEventListener('devicemotion', handleMotion);
+                            motionListener = handleMotion;
+                            motionActive = true;
+                            
+                            btn.innerHTML = `<span class="text-red-400">Stop</span>`;
+                            statusDiv.classList.remove('hidden');
+                            statusText.innerHTML = 'Listening for movement...';
+                        } else {
+                            alert('Motion permission was denied. You can still log steps manually.');
+                        }
+                    })
+                    .catch(err => {
+                        console.error(err);
+                        alert('Could not request motion permission.');
+                    });
+            } else if (typeof DeviceMotionEvent !== 'undefined') {
+                // Most Android browsers + older devices
+                window.addEventListener('devicemotion', handleMotion);
+                motionListener = handleMotion;
+                motionActive = true;
+                
+                btn.innerHTML = `<span class="text-red-400">Stop Tracking</span>`;
+                statusDiv.classList.remove('hidden');
+                statusText.innerHTML = 'Listening for movement...';
+            } else {
+                alert('Your browser or device does not support motion sensors. Manual logging works great though!');
+            }
+        }
+
+        function stopMotionTracking() {
+            const btn = document.getElementById('motion-btn');
+            const statusDiv = document.getElementById('motion-status');
+            
+            if (motionListener) {
+                window.removeEventListener('devicemotion', motionListener);
+                motionListener = null;
+            }
+            
+            motionActive = false;
+            btn.innerHTML = `<span>Enable</span>`;
+            statusDiv.classList.add('hidden');
+            
+            // Reset variables
+            lastMagnitude = 0;
+            lastStepTime = 0;
+        }
+
+        // Show a little info about streak
+        function showStreakInfo() {
+            const streak = calculateCurrentStreak();
+            let msg = '';
+            
+            if (streak === 0) {
+                msg = "Keep going! Hit your goal today to start a streak.";
+            } else if (streak === 1) {
+                msg = "Nice! You've hit your goal today. Build momentum tomorrow.";
+            } else {
+                msg = `You're on a ${streak}-day streak! Consistency is everything.`;
+            }
+            
+            // Simple toast-like alert
+            const toast = document.createElement('div');
+            toast.className = `fixed bottom-5 left-1/2 -translate-x-1/2 bg-zinc-800 border border-zinc-700 text-sm px-5 py-3 rounded-2xl shadow-xl max-w-[260px] text-center z-[200]`;
+            toast.innerHTML = msg;
+            document.body.appendChild(toast);
+            
+            setTimeout(() => {
+                toast.style.transition = 'all 0.2s ease';
+                toast.style.opacity = '0';
+                setTimeout(() => toast.remove(), 200);
+            }, 2600);
+        }
+
+        // Export all data as CSV
+        function exportData() {
+            if (Object.keys(stepsData).length === 0) {
+                alert('No data to export yet.');
+                return;
+            }
+            
+            let csv = 'Date,Steps,Goal Met (%)\n';
+            
+            const sortedDates = Object.keys(stepsData).sort();
+            
+            sortedDates.forEach(dateKey => {
+                const steps = stepsData[dateKey];
+                const percent = Math.round((steps / dailyGoal) * 100);
+                csv += `${dateKey},${steps},${percent}\n`;
+            });
+            
+            const blob = new Blob([csv], { type: 'text/csv' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `steply-export-${new Date().toISOString().split('T')[0]}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        // Initialize header date
+        function initHeader() {
+            const headerDate = document.getElementById('header-date');
+            const displayDate = document.getElementById('today-date-display');
+            
+            const now = new Date();
+            const formatted = now.toLocaleDateString('en-US', { 
+                weekday: 'short', 
+                month: 'short', 
+                day: 'numeric' 
+            });
+            
+            if (headerDate) headerDate.textContent = formatted;
+            if (displayDate) displayDate.textContent = formatted;
+        }
+
+        // Main initialization
+        function initApp() {
+            initTailwind();
+            loadData();
+            initHeader();
+            
+            // Set initial goal display in case user opens settings
+            // (already handled in modal)
+            
+            // Initial UI render
+            updateTodayUI();
+            renderHistory();
+            
+            // Allow pressing Enter in custom input
+            const customInput = document.getElementById('custom-input');
+            if (customInput) {
+                customInput.addEventListener('keypress', function(e) {
+                    if (e.key === 'Enter') {
+                        addCustomSteps();
+                    }
+                });
+            }
+            
+            // Keyboard support for quick adds (optional power user feature)
+            document.addEventListener('keydown', function(e) {
+                if (e.metaKey && e.key === "/") {
+                    e.preventDefault();
+                    document.getElementById('custom-input').focus();
+                }
+            });
+            
+            // Easter egg: Click the big steps number to add 50 steps (fun)
+            const stepsDisplay = document.getElementById('steps-display');
+            if (stepsDisplay) {
+                stepsDisplay.addEventListener('click', () => {
+                    const todayKey = getTodayKey();
+                    addToDay(todayKey, 50);
+                    
+                    // tiny animation
+                    stepsDisplay.style.transitionDuration = '60ms';
+                    stepsDisplay.style.transform = 'translateY(-1px)';
+                    setTimeout(() => {
+                        stepsDisplay.style.transform = 'translateY(0)';
+                    }, 80);
+                });
+            }
+            
+            // Welcome message for first-time users (only once)
+            if (Object.keys(stepsData).length === 0) {
+                setTimeout(() => {
+                    const status = document.getElementById('goal-status');
+                    if (status && status.innerHTML.includes('to go')) {
+                        status.innerHTML = `<span class="text-zinc-400">Tap the + buttons or enable motion tracking to begin.</span>`;
+                    }
+                }, 1800);
+            }
+            
+            // Make sure motion is cleaned up if user leaves page
+            window.addEventListener('beforeunload', () => {
+                if (motionListener) {
+                    window.removeEventListener('devicemotion', motionListener);
+                }
+            });
+            
+            console.log('%c[Steply] App initialized successfully. Data is private to this browser.', 'color:#52525b');
+        }
+
+        // Boot the app
+        window.onload = initApp;
+    </script>
+</body>
+</html>
